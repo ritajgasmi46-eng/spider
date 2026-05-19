@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spider Clock</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: serif;
+      overflow: hidden;
+    }
+
+    .scene {
+      position: relative;
+      width: 500px;
+      height: 500px;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+    }
+  </style>
+</head>
+<body>
+<div class="scene">
+  <canvas id="clockCanvas" width="500" height="500"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('clockCanvas');
+const ctx = canvas.getContext('2d');
+const cx = 250, cy = 250, R = 200;
+
+// Orange glow color
+const ORANGE = '#FF8C00';
+const ORANGE_DIM = '#cc5500';
+const ORANGE_BRIGHT = '#FFB347';
+
+function glow(color, blur = 15) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+}
+function noGlow() {
+  ctx.shadowBlur = 0;
+}
+
+function drawClockFace() {
+  // Outer circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = ORANGE_DIM;
+  ctx.lineWidth = 1.5;
+  glow(ORANGE, 10);
+  ctx.stroke();
+  noGlow();
+
+  // Hour numbers
+  ctx.fillStyle = ORANGE_DIM;
+  ctx.font = 'bold 18px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let h = 1; h <= 12; h++) {
+    const angle = (h / 12) * Math.PI * 2 - Math.PI / 2;
+    const nx = cx + Math.cos(angle) * (R - 22);
+    const ny = cy + Math.sin(angle) * (R - 22);
+    glow(ORANGE, 6);
+    ctx.fillText(h, nx, ny);
+    noGlow();
+  }
+
+  // Tick marks
+  for (let i = 0; i < 60; i++) {
+    const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const inner = i % 5 === 0 ? R - 14 : R - 8;
+    const x1 = cx + Math.cos(angle) * inner;
+    const y1 = cy + Math.sin(angle) * inner;
+    const x2 = cx + Math.cos(angle) * R;
+    const y2 = cy + Math.sin(angle) * R;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = i % 5 === 0 ? ORANGE : ORANGE_DIM;
+    ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+    ctx.stroke();
+  }
+}
+
+function drawGear(x, y, outerR, innerR, teeth, rotation, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a1 = (i / teeth) * Math.PI * 2;
+    const a2 = ((i + 0.4) / teeth) * Math.PI * 2;
+    const a3 = ((i + 0.6) / teeth) * Math.PI * 2;
+    const a4 = ((i + 1) / teeth) * Math.PI * 2;
+    ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+    ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+    ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+    ctx.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = ORANGE_DIM;
+  ctx.lineWidth = 1.5;
+  glow(ORANGE, 8);
+  ctx.stroke();
+  noGlow();
+
+  // Hub
+  ctx.beginPath();
+  ctx.arc(0, 0, innerR * 0.3, 0, Math.PI * 2);
+  ctx.strokeStyle = ORANGE;
+  ctx.lineWidth = 1;
+  glow(ORANGE, 6);
+  ctx.stroke();
+  noGlow();
+
+  // Spokes
+  for (let s = 0; s < 6; s++) {
+    const sa = (s / 6) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(sa) * innerR * 0.3, Math.sin(sa) * innerR * 0.3);
+    ctx.lineTo(Math.cos(sa) * innerR * 0.85, Math.sin(sa) * innerR * 0.85);
+    ctx.strokeStyle = ORANGE_DIM;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// Spider body
+function drawSpiderBody(bodyX, bodyY) {
+  // Abdomen (lower)
+  ctx.beginPath();
+  ctx.ellipse(bodyX, bodyY + 28, 20, 26, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = ORANGE;
+  ctx.lineWidth = 2;
+  glow(ORANGE, 18);
+  ctx.stroke();
+  // Abdomen pattern dots
+  noGlow();
+  for (let d = 0; d < 3; d++) {
+    ctx.beginPath();
+    ctx.arc(bodyX, bodyY + 18 + d * 12, 3, 0, Math.PI * 2);
+    ctx.strokeStyle = ORANGE_DIM;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Cephalothorax (upper / head)
+  ctx.beginPath();
+  ctx.ellipse(bodyX, bodyY, 14, 16, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = ORANGE_BRIGHT;
+  ctx.lineWidth = 2;
+  glow(ORANGE_BRIGHT, 20);
+  ctx.stroke();
+  noGlow();
+
+  // Eyes
+  const eyePositions = [[-5, -6], [5, -6]];
+  eyePositions.forEach(([ex, ey]) => {
+    ctx.beginPath();
+    ctx.arc(bodyX + ex, bodyY + ey, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = ORANGE_BRIGHT;
+    glow(ORANGE_BRIGHT, 10);
+    ctx.fill();
+    noGlow();
+  });
+}
+
+// Draw a spider leg as a clock hand
+// angle: clock hand angle (from center), length: total length
+// This draws a multi-segment leg from the spider body outward
+function drawSpiderLeg(fromX, fromY, angle, length, lineWidth, color) {
+  // 3-segment leg
+  const seg1 = length * 0.4;
+  const seg2 = length * 0.35;
+  const seg3 = length * 0.25;
+
+  const jointAngle1 = angle + 0.3; // slight bend
+  const jointAngle2 = angle - 0.15;
+
+  const j1x = fromX + Math.cos(angle) * seg1;
+  const j1y = fromY + Math.sin(angle) * seg1;
+  const j2x = j1x + Math.cos(jointAngle1) * seg2;
+  const j2y = j1y + Math.sin(jointAngle1) * seg2;
+  const tipX = j2x + Math.cos(jointAngle2) * seg3;
+  const tipY = j2y + Math.sin(jointAngle2) * seg3;
+
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(j1x, j1y);
+  ctx.lineTo(j2x, j2y);
+  ctx.lineTo(tipX, tipY);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  glow(color, 16);
+  ctx.stroke();
+  noGlow();
+
+  // Small circle at tip
+  ctx.beginPath();
+  ctx.arc(tipX, tipY, lineWidth * 0.8, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  glow(color, 8);
+  ctx.fill();
+  noGlow();
+}
+
+// Draw web threads (decorative background)
+function drawWeb() {
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  const spokes = 12;
+  const rings = 5;
+  for (let s = 0; s < spokes; s++) {
+    const angle = (s / spokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(angle) * R, cy + Math.sin(angle) * R);
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  for (let r = 1; r <= rings; r++) {
+    const rr = (r / rings) * (R - 30);
+    ctx.beginPath();
+    for (let s = 0; s <= spokes; s++) {
+      const angle = (s / spokes) * Math.PI * 2;
+      const px = cx + Math.cos(angle) * rr;
+      const py = cy + Math.sin(angle) * rr;
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Gear positions and properties
+const gears = [
+  { x: cx - 65, y: cy + 80, outerR: 40, innerR: 32, teeth: 16, dir: 1 },
+  { x: cx + 65, y: cy + 80, outerR: 40, innerR: 32, teeth: 16, dir: -1 },
+  { x: cx, y: cy + 130, outerR: 30, innerR: 24, teeth: 12, dir: 1 },
+  { x: cx - 110, y: cy + 30, outerR: 22, innerR: 17, teeth: 9, dir: -1 },
+  { x: cx + 110, y: cy + 30, outerR: 22, innerR: 17, teeth: 9, dir: 1 },
+];
+
+function draw() {
+  ctx.clearRect(0, 0, 500, 500);
+
+  // Background ambient glow
+  const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  bgGrad.addColorStop(0, 'rgba(80,30,0,0.18)');
+  bgGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 500, 500);
+
+  const now = new Date();
+  const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+  const min = now.getMinutes() + sec / 60;
+  const hr = (now.getHours() % 12) + min / 60;
+
+  // Angles (0 = top, clockwise)
+  const secAngle = (sec / 60) * Math.PI * 2 - Math.PI / 2;
+  const minAngle = (min / 60) * Math.PI * 2 - Math.PI / 2;
+  const hrAngle  = (hr  / 12) * Math.PI * 2 - Math.PI / 2;
+
+  const gearRot = sec * 0.15;
+
+  // Draw web
+  drawWeb();
+
+  // Draw gears (behind spider)
+  gears.forEach((g, i) => {
+    drawGear(g.x, g.y, g.outerR, g.innerR, g.teeth, gearRot * g.dir * (1 + i * 0.2), 0.7);
+  });
+
+  // Draw clock face
+  drawClockFace();
+
+  // Spider body center
+  const spBodyX = cx;
+  const spBodyY = cy - 10;
+
+  // Spider "shoulder" attachment point (cephalothorax sides)
+  const attachTop = { x: spBodyX, y: spBodyY - 10 };
+
+  // Draw legs as clock hands — from body center outward
+  // Hour hand: thick orange leg
+  drawSpiderLeg(attachTop.x, attachTop.y, hrAngle, 90, 3.5, ORANGE_BRIGHT);
+
+  // Minute hand: medium leg
+  drawSpiderLeg(attachTop.x, attachTop.y, minAngle, 130, 2.5, ORANGE);
+
+  // Second hand: thin bright orange leg
+  drawSpiderLeg(attachTop.x, attachTop.y, secAngle, 160, 1.5, '#FF4400');
+
+  // Extra decorative idle legs (4 legs spread out for spider look)
+  const idleLegs = [
+    { angle: Math.PI * 0.65, len: 85 },
+    { angle: Math.PI * 0.85, len: 80 },
+    { angle: Math.PI * 0.15, len: 85 },
+    { angle: Math.PI * -0.05, len: 80 },
+  ];
+  idleLegs.forEach(leg => {
+    drawSpiderLeg(spBodyX - 10, spBodyY + 5, leg.angle, leg.len, 1.2, ORANGE_DIM);
+    drawSpiderLeg(spBodyX + 10, spBodyY + 5, Math.PI - leg.angle, leg.len, 1.2, ORANGE_DIM);
+  });
+
+  // Draw spider body on top
+  drawSpiderBody(spBodyX, spBodyY);
+
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy - 10, 5, 0, Math.PI * 2);
+  ctx.fillStyle = ORANGE_BRIGHT;
+  glow(ORANGE_BRIGHT, 20);
+  ctx.fill();
+  noGlow();
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
